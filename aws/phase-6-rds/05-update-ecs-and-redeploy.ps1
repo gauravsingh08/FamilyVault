@@ -41,14 +41,14 @@ foreach ($svc in $script:AppServices) {
     }
     if ($svc.Name -eq "auth") {
         $environment += @(
-            (New-Env "SPRING_DATASOURCE_URL" "jdbc:postgresql://${dbHost}:5432/familyvault_auth"),
+            (New-Env "SPRING_DATASOURCE_URL" "jdbc:postgresql://${dbHost}:5432/familyvault_auth?sslmode=require"),
             (New-Env "SPRING_DATASOURCE_USERNAME" $dbUser),
             (New-Env "SPRING_DATASOURCE_PASSWORD" $dbPass)
         )
     }
     if ($svc.Name -eq "vault") {
         $environment += @(
-            (New-Env "SPRING_DATASOURCE_URL" "jdbc:postgresql://${dbHost}:5432/familyvault_vault"),
+            (New-Env "SPRING_DATASOURCE_URL" "jdbc:postgresql://${dbHost}:5432/familyvault_vault?sslmode=require"),
             (New-Env "SPRING_DATASOURCE_USERNAME" $dbUser),
             (New-Env "SPRING_DATASOURCE_PASSWORD" $dbPass),
             (New-Env "VAULT_ENCRYPTION_KEY" $encKey)

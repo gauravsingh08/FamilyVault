@@ -11,37 +11,43 @@ $hostName = [string]$state.dbEndpoint
 $user = [string]$secrets.dbUsername
 $pass = [string]$secrets.dbPassword
 
-Write-Host "Initializing databases on $hostName ..."
-$env:PGPASSWORD = $pass
+Write-Host "Initializing databases on $hostName (SSL required) ..."
 
-function Invoke-Psql([string]$Sql) {
+function Invoke-PsqlOnPostgres([string]$Sql) {
     docker run --rm `
         -e "PGPASSWORD=$pass" `
+        -e "PGSSLMODE=require" `
         postgres:16-alpine `
         psql -h $hostName -U $user -d postgres -v ON_ERROR_STOP=1 -c $Sql
     if ($LASTEXITCODE -ne 0) { throw "psql failed for: $Sql" }
 }
 
-# CREATE DATABASE cannot run inside a transaction; ignore "already exists"
-docker run --rm -e "PGPASSWORD=$pass" postgres:16-alpine `
-    psql -h $hostName -U $user -d postgres -c "SELECT 1 FROM pg_database WHERE datname='familyvault_auth'" | Out-Null
-
-$checkAuth = docker run --rm -e "PGPASSWORD=$pass" postgres:16-alpine `
-    psql -h $hostName -U $user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='familyvault_auth'"
-if ($checkAuth -notmatch "1") {
-    Invoke-Psql "CREATE DATABASE familyvault_auth;"
-    Write-Host "Created database familyvault_auth"
-} else {
-    Write-Host "Database familyvault_auth already exists"
+function Test-DatabaseExists([string]$DbName) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $out = docker run --rm `
+        -e "PGPASSWORD=$pass" `
+        -e "PGSSLMODE=require" `
+        postgres:16-alpine `
+        psql -h $hostName -U $user -d postgres -tAc "SELECT datname FROM pg_database WHERE datname='$DbName'" 2>&1
+    $ErrorActionPreference = $prev
+    $text = (@($out) | ForEach-Object { "$_".Trim() }) -join "`n"
+    Write-Host "  check $DbName => '$text'"
+    return ($text -match "(?m)^$DbName$")
 }
 
-$checkVault = docker run --rm -e "PGPASSWORD=$pass" postgres:16-alpine `
-    psql -h $hostName -U $user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='familyvault_vault'"
-if ($checkVault -notmatch "1") {
-    Invoke-Psql "CREATE DATABASE familyvault_vault;"
-    Write-Host "Created database familyvault_vault"
-} else {
-    Write-Host "Database familyvault_vault already exists"
+foreach ($db in @("familyvault_auth", "familyvault_vault")) {
+    if (Test-DatabaseExists $db) {
+        Write-Host "Database $db already exists"
+    } else {
+        Invoke-PsqlOnPostgres "CREATE DATABASE $db;"
+        Write-Host "Created database $db"
+        if (-not (Test-DatabaseExists $db)) {
+            throw "Database $db still missing after CREATE"
+        }
+    }
 }
 
 Write-Host "Database init complete. Flyway will create tables when ECS tasks start."
+Write-Host "If auth/vault are crashing, force a new deployment:"
+Write-Host "  .\aws\phase-6-rds\05-update-ecs-and-redeploy.ps1"
