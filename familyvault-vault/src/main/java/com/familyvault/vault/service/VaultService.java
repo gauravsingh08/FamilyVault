@@ -1,6 +1,7 @@
 package com.familyvault.vault.service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -9,8 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import com.familyvault.vault.domain.AuditAction;
-import com.familyvault.vault.domain.SharePermission;
-import com.familyvault.vault.domain.VaultCategory;
 import com.familyvault.vault.domain.VaultItem;
 import com.familyvault.vault.domain.VaultShare;
 import com.familyvault.vault.dto.CreateVaultItemRequest;
@@ -20,6 +19,7 @@ import com.familyvault.vault.dto.UpdateVaultItemRequest;
 import com.familyvault.vault.dto.VaultItemResponse;
 import com.familyvault.vault.dto.VaultItemSummaryResponse;
 import com.familyvault.vault.exception.ApiException;
+import com.familyvault.vault.repository.VaultGroupItemRepository;
 import com.familyvault.vault.repository.VaultItemRepository;
 import com.familyvault.vault.repository.VaultShareRepository;
 import com.familyvault.vault.security.VaultUserPrincipal;
@@ -29,21 +29,30 @@ public class VaultService {
 
     private final VaultItemRepository vaultItemRepository;
     private final VaultShareRepository vaultShareRepository;
+    private final VaultGroupItemRepository groupItemRepository;
     private final SecretEncryptionService encryptionService;
     private final VaultPermissionService permissionService;
+    private final VaultCategoryService categoryService;
+    private final VaultVisibilityService visibilityService;
     private final AuditService auditService;
 
     public VaultService(
             VaultItemRepository vaultItemRepository,
             VaultShareRepository vaultShareRepository,
+            VaultGroupItemRepository groupItemRepository,
             SecretEncryptionService encryptionService,
             VaultPermissionService permissionService,
+            VaultCategoryService categoryService,
+            VaultVisibilityService visibilityService,
             AuditService auditService
     ) {
         this.vaultItemRepository = vaultItemRepository;
         this.vaultShareRepository = vaultShareRepository;
+        this.groupItemRepository = groupItemRepository;
         this.encryptionService = encryptionService;
         this.permissionService = permissionService;
+        this.categoryService = categoryService;
+        this.visibilityService = visibilityService;
         this.auditService = auditService;
     }
 
@@ -52,26 +61,56 @@ public class VaultService {
             VaultUserPrincipal principal,
             UUID familyId,
             String q,
-            VaultCategory category
+            String category,
+            UUID groupId
     ) {
         permissionService.requireFamilyAccess(principal, familyId);
-        // Empty string (not null) avoids PostgreSQL treating unbound :q as bytea.
         String query = StringUtils.hasText(q) ? q.trim() : "";
-        List<VaultItem> items = vaultItemRepository.search(familyId, query, category);
-        auditService.record(familyId, null, principal.getId(), AuditAction.SEARCH,
-                "q=" + query + ", category=" + (category == null ? "" : category.name()));
+        String categoryFilter = StringUtils.hasText(category) ? categoryService.normalizeCode(category) : null;
+        List<VaultItem> items = vaultItemRepository.search(familyId, query, categoryFilter);
+
+        if (groupId != null) {
+            Set<UUID> inGroup = Set.copyOf(groupItemRepository.findItemIdsByGroupId(groupId));
+            items = items.stream().filter(item -> inGroup.contains(item.getId())).toList();
+        }
+
+        Set<UUID> hidden = visibilityService.hiddenItemIds(principal, familyId);
+        items = items.stream().filter(item -> !hidden.contains(item.getId())).toList();
+
+        if (StringUtils.hasText(query) || categoryFilter != null || groupId != null) {
+            StringBuilder details = new StringBuilder();
+            if (StringUtils.hasText(query)) {
+                details.append("q=").append(query);
+            }
+            if (categoryFilter != null) {
+                if (!details.isEmpty()) {
+                    details.append(", ");
+                }
+                details.append("category=").append(categoryFilter);
+            }
+            if (groupId != null) {
+                if (!details.isEmpty()) {
+                    details.append(", ");
+                }
+                details.append("groupId=").append(groupId);
+            }
+            auditService.record(familyId, null, principal.getId(), AuditAction.SEARCH, details.toString());
+        }
+
         return items.stream().map(item -> toSummary(item, principal)).toList();
     }
 
     @Transactional
     public VaultItemResponse create(VaultUserPrincipal principal, CreateVaultItemRequest request) {
         permissionService.requireCanCreate(principal, request.familyId());
+        String category = categoryService.normalizeCode(request.category());
+        categoryService.requireValidCategory(request.familyId(), category);
 
         VaultItem item = VaultItem.builder()
                 .familyId(request.familyId())
                 .createdBy(principal.getId())
                 .title(request.title().trim())
-                .category(request.category())
+                .category(category)
                 .username(trimToNull(request.username()))
                 .secretEncrypted(encryptionService.encrypt(request.secret()))
                 .notes(trimToNull(request.notes()))
@@ -94,9 +133,11 @@ public class VaultService {
     public VaultItemResponse update(VaultUserPrincipal principal, UUID id, UpdateVaultItemRequest request) {
         VaultItem item = getItem(id);
         permissionService.requireEdit(principal, item);
+        String category = categoryService.normalizeCode(request.category());
+        categoryService.requireValidCategory(item.getFamilyId(), category);
 
         item.setTitle(request.title().trim());
-        item.setCategory(request.category());
+        item.setCategory(category);
         item.setUsername(trimToNull(request.username()));
         item.setSecretEncrypted(encryptionService.encrypt(request.secret()));
         item.setNotes(trimToNull(request.notes()));

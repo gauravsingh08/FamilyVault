@@ -12,7 +12,11 @@ public interface VaultShareRepository extends JpaRepository<VaultShare, UUID> {
 
     List<VaultShare> findByVaultItemId(UUID vaultItemId);
 
+    List<VaultShare> findBySharedWithUserId(UUID sharedWithUserId);
+
     Optional<VaultShare> findByVaultItemIdAndSharedWithUserId(UUID vaultItemId, UUID sharedWithUserId);
 
     void deleteByVaultItemIdAndSharedWithUserId(UUID vaultItemId, UUID sharedWithUserId);
+
+    boolean existsByVaultItemIdAndSharedWithUserId(UUID vaultItemId, UUID sharedWithUserId);
 }

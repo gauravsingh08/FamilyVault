@@ -1,16 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { familyApi } from '../api/familyApi'
 import { vaultApi } from '../api/vaultApi'
 import { useAuth } from '../auth/AuthContext'
-import type { AuditLog } from '../types'
+import { useCategories } from '../categories/CategoryContext'
+import { MemberAvatar } from '../components/MemberAvatar'
+import type { AuditLog, FamilyMember } from '../types'
+import { formatAuditDetails } from '../utils/auditFormat'
 
 export function AuditPage() {
   const { activeFamilyId, user } = useAuth()
+  const { labelFor } = useCategories()
   const [logs, setLogs] = useState<AuditLog[]>([])
+  const [members, setMembers] = useState<FamilyMember[]>([])
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
 
   const role = user?.families.find((f) => f.familyId === activeFamilyId)?.role
   const canView = role === 'OWNER' || role === 'ADMIN'
+  const membersById = useMemo(() => new Map(members.map((m) => [m.userId, m])), [members])
 
   useEffect(() => {
     if (!activeFamilyId || !canView) {
@@ -18,12 +28,32 @@ export function AuditPage() {
       return
     }
     setLoading(true)
-    void vaultApi
-      .audit(activeFamilyId)
-      .then((page) => setLogs(page.content))
+    setPage(0)
+    void Promise.all([vaultApi.audit(activeFamilyId, 0), familyApi.listMembers(activeFamilyId)])
+      .then(([auditPage, memberList]) => {
+        setLogs(auditPage.content)
+        setTotalPages(auditPage.totalPages)
+        setMembers(memberList)
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false))
   }, [activeFamilyId, canView])
+
+  async function loadMore() {
+    if (!activeFamilyId || page + 1 >= totalPages) return
+    setLoadingMore(true)
+    try {
+      const next = page + 1
+      const auditPage = await vaultApi.audit(activeFamilyId, next)
+      setLogs((prev) => [...prev, ...auditPage.content])
+      setPage(next)
+      setTotalPages(auditPage.totalPages)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load more')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   if (!canView) {
     return (
@@ -54,16 +84,28 @@ export function AuditPage() {
             </tr>
           </thead>
           <tbody>
-            {logs.map((log) => (
-              <tr key={log.id} className="border-t border-[var(--fv-border)]">
-                <td className="px-4 py-3 text-[var(--fv-text-soft)]">
-                  {new Date(log.createdAt).toLocaleString()}
-                </td>
-                <td className="px-4 py-3 text-[var(--fv-accent)]">{log.action}</td>
-                <td className="px-4 py-3 text-[var(--fv-text-soft)]">{log.actorUserId}</td>
-                <td className="px-4 py-3 text-[var(--fv-muted)]">{log.details || '—'}</td>
-              </tr>
-            ))}
+            {logs.map((log) => {
+              const actor = membersById.get(log.actorUserId)
+              return (
+                <tr key={log.id} className="border-t border-[var(--fv-border)]">
+                  <td className="px-4 py-3 text-[var(--fv-text-soft)]">
+                    {new Date(log.createdAt).toLocaleString()}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--fv-accent)]">{log.action}</td>
+                  <td className="px-4 py-3">
+                    <MemberAvatar
+                      userId={log.actorUserId}
+                      firstName={actor?.firstName}
+                      lastName={actor?.lastName}
+                      showName
+                    />
+                  </td>
+                  <td className="px-4 py-3 text-[var(--fv-muted)]">
+                    {formatAuditDetails(log.action, log.details, membersById, labelFor)}
+                  </td>
+                </tr>
+              )
+            })}
             {!loading && logs.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-[var(--fv-muted)]">
@@ -74,6 +116,17 @@ export function AuditPage() {
           </tbody>
         </table>
       </div>
+
+      {page + 1 < totalPages && (
+        <button
+          type="button"
+          disabled={loadingMore}
+          onClick={() => void loadMore()}
+          className="rounded border border-[var(--fv-border)] px-4 py-2 text-sm text-[var(--fv-text)] disabled:opacity-60"
+        >
+          {loadingMore ? 'Loading…' : 'Load more'}
+        </button>
+      )}
     </div>
   )
 }
