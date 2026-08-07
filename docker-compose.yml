@@ -122,7 +122,10 @@ services:
       retries: 12
       start_period: 60s
     networks:
-      - familyvault-net
+      familyvault-net:
+        aliases:
+          # Matches AWS Cloud Map hostname used by frontend nginx /api proxy.
+          - gateway.familyvault.local
 
   familyvault-frontend:
     build:
