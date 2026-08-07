@@ -1,0 +1,43 @@
+# Build
+**/target/
+**/build/
+**/dist/
+**/.vite/
+**/node_modules/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+
+# Logs
+*.log
+logs/
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
+
+# Misc
+*.class
+*.jar
+!**/maven-wrapper.jar
+coverage/
+.nyc_output/
