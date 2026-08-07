@@ -289,11 +289,11 @@ export function GroupDetailPage() {
         <section className="space-y-4 rounded border border-[var(--fv-border)] bg-[var(--fv-panel)]/80 p-5">
           <h2 className="text-lg font-medium text-[var(--fv-text)]">Assigned members</h2>
           {canAddCredentials && (
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2">
               <select
                 value={memberId}
                 onChange={(e) => setMemberId(e.target.value)}
-                className="field-input flex-1"
+                className="field-input"
               >
                 <option value="">Select member…</option>
                 {assignableMembers.map((member) => (
@@ -302,22 +302,24 @@ export function GroupDetailPage() {
                   </option>
                 ))}
               </select>
-              <select
-                value={permission}
-                onChange={(e) => setPermission(e.target.value as SharePermission)}
-                className="field-input sm:w-28"
-              >
-                <option value="VIEW">VIEW</option>
-                <option value="EDIT">EDIT</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => void handleAssign()}
-                disabled={!memberId}
-                className="rounded bg-[var(--fv-accent)] px-4 py-2 text-sm font-medium text-[var(--fv-on-accent)] disabled:opacity-60"
-              >
-                Assign
-              </button>
+              <div className="flex gap-2">
+                <select
+                  value={permission}
+                  onChange={(e) => setPermission(e.target.value as SharePermission)}
+                  className="field-input min-w-[7rem] flex-1"
+                >
+                  <option value="VIEW">VIEW</option>
+                  <option value="EDIT">EDIT</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void handleAssign()}
+                  disabled={!memberId}
+                  className="shrink-0 rounded bg-[var(--fv-accent)] px-4 py-2 text-sm font-medium text-[var(--fv-on-accent)] disabled:opacity-60"
+                >
+                  Assign
+                </button>
+              </div>
             </div>
           )}
           {assignments.length === 0 ? (
