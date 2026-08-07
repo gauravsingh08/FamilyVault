@@ -47,5 +47,10 @@ FamilyVault/
 ├── familyvault-gateway/
 ├── familyvault-auth/
 ├── familyvault-vault/
+├── aws/phase-4-ecr/          # Amazon ECR build/push scripts
 └── docker-compose.yml
 ```
+
+### AWS Phase 4 (ECR)
+
+See [`aws/phase-4-ecr/README.md`](aws/phase-4-ecr/README.md).
