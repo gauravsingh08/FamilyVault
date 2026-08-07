@@ -62,3 +62,7 @@ See [`aws/phase-5-ecs/README.md`](aws/phase-5-ecs/README.md).
 ### AWS Phase 6 (RDS + Redis)
 
 See [`aws/phase-6-rds/README.md`](aws/phase-6-rds/README.md).
+
+### AWS Phase 6.1 (Frontend online)
+
+See [`aws/phase-6.1-frontend/README.md`](aws/phase-6.1-frontend/README.md).
