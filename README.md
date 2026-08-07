@@ -54,3 +54,7 @@ FamilyVault/
 ### AWS Phase 4 (ECR)
 
 See [`aws/phase-4-ecr/README.md`](aws/phase-4-ecr/README.md).
+
+### AWS Phase 5 (ECS Fargate)
+
+See [`aws/phase-5-ecs/README.md`](aws/phase-5-ecs/README.md).
