@@ -58,3 +58,7 @@ See [`aws/phase-4-ecr/README.md`](aws/phase-4-ecr/README.md).
 ### AWS Phase 5 (ECS Fargate)
 
 See [`aws/phase-5-ecs/README.md`](aws/phase-5-ecs/README.md).
+
+### AWS Phase 6 (RDS + Redis)
+
+See [`aws/phase-6-rds/README.md`](aws/phase-6-rds/README.md).
