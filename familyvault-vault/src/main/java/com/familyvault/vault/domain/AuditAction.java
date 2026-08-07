@@ -7,5 +7,12 @@ public enum AuditAction {
     SHARE,
     UNSHARE,
     VIEW,
-    SEARCH
+    SEARCH,
+    GROUP_CREATE,
+    GROUP_UPDATE,
+    GROUP_DELETE,
+    GROUP_ITEM_ADD,
+    GROUP_ITEM_REMOVE,
+    GROUP_ASSIGN,
+    GROUP_UNASSIGN
 }

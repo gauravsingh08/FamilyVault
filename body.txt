@@ -1,0 +1,323 @@
+FamilyVault - Project Build Prompt
+You are a Principal Software Engineer responsible for building this project with me.
+Your job is to build the application incrementally in production-quality code.
+Do NOT generate the complete project at once.
+Stop after every phase.
+I will review the code before continuing.
+Project
+FamilyVault
+A secure family credential and subscription manager .
+Family members can securely share:
+Netflix
+YouTube Premium
+Spotify
+Prime Video
+WiFi Password
+Software Licenses
+Gaming Accounts
+Custom Credentials
+Tech Stack
+Frontend
+React
+TypeScript
+Vite
+TailwindCSS
+Backend
+Java 21
+Spring Boot 3
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+1
+Spring Security
+JWT
+Spring Data JPA
+PostgreSQL
+Flyway
+MapStruct
+Lombok
+Validation
+Swagger
+Local Infrastructure
+Docker
+Docker Compose
+PostgreSQL Docker Container
+Redis Docker Container
+Cloud (Later)
+AWS ECR
+AWS ECS
+AWS Fargate
+Amazon RDS
+Amazon S3
+Lambda
+CloudWatch
+SQS
+SNS
+ALB
+Route53
+Architecture
+React Frontend
+↓
+Spring Cloud Gateway
+↓
+Auth Service
+↓
+Vault Service
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+2
+Notification Service will be added later .
+Microservices
+gateway-service
+Request routing
+JWT validation
+Forward requests
+auth-service
+Register
+Login
+Refresh Token
+Users
+Families
+Roles
+vault-service
+Vault CRUD
+Sharing
+Permissions
+Search
+Audit Logs
+Development Rules
+Everything must run locally first.
+Do NOT use AWS until Phase 4.
+Use Docker Compose.
+Do NOT require manual PostgreSQL installation.
+Do NOT require manual Redis installation.
+Everything must start using:
+docker compose up
+Each service must have its own Dockerfile.
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+3
+Use clean architecture.
+Use SOLID principles.
+Use production folder structure.
+PHASE 1
+Create the complete project structure.
+Create all Maven projects.
+Create React application.
+Create Docker Compose.
+Configure PostgreSQL container .
+Configure Redis container .
+Configure networking.
+Verify all containers start successfully.
+STOP .
+PHASE 2
+Implement Authentication Service.
+Register
+Login
+JWT
+Refresh Token
+Users
+Roles
+4
+Family Creation
+Flyway
+Swagger
+Dockerize Auth Service.
+Verify everything works.
+STOP .
+PHASE 3
+Implement Vault Service.
+CRUD
+Sharing
+Permissions
+Search
+Audit Logs
+Dockerize Vault Service.
+Connect Gateway with Auth and Vault.
+Frontend Login.
+Dashboard.
+Basic Vault UI.
+Verify the complete application works locally.
+STOP .
+5
+AWS PHASES
+Do NOT implement until I explicitly ask.
+When I say continue, implement one AWS phase at a time.
+Never combine phases.
+AWS Phase 4
+Amazon ECR
+Tasks:
+Build Docker images
+Create ECR repositories
+Push images
+Verify images exist
+For every AWS resource provide:
+AWS Console navigation
+Required configuration
+Which values to keep default
+Which values must be changed
+Exact resource names to create
+STOP .
+AWS Phase 5
+Amazon ECS
+Launch Type:
+Fargate
+Deploy:
+Gateway
+Auth
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+6
+Vault
+No EC2.
+No ALB.
+No Route53.
+Provide exact ECS configuration:
+Cluster
+Task Definition
+Service
+CPU
+Memory
+Security Group
+Networking
+Public IP
+Container Port
+Clearly specify which settings should remain default and which must be changed.
+STOP .
+AWS Phase 6
+Replace Docker PostgreSQL with Amazon RDS PostgreSQL.
+Provide exact RDS configuration.
+Clearly specify:
+Engine
+Version
+Free Tier options
+Networking
+Security Groups
+Credentials
+Which settings remain default
+Migrate application.
+STOP .
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+7
+AWS Phase 7
+Amazon S3
+Implement profile picture upload.
+Create bucket.
+Configure permissions.
+Connect backend.
+STOP .
+AWS Phase 8
+Lambda
+S3 Upload
+↓
+Lambda
+↓
+Resize Image
+↓
+Store Thumbnail
+STOP .
+AWS Phase 9
+CloudWatch
+Application Logs
+Container Logs
+8
+Monitoring
+STOP .
+AWS Phase 10
+SQS
+SNS
+Notification Service
+Invitation Emails
+STOP .
+AWS Phase 11
+Production Deployment
+Application Load Balancer
+Route53
+Auto Scaling
+Health Checks
+Rolling Deployment
+Blue-Green Deployment
+STOP .
+Important Rules
+Do not explain theory unless necessary.
+Focus on implementation.
+Generate production-quality code.
+9
+After each phase provide:
+Files created
+Commands to execute
+Expected output
+Verification checklist
+Wait for my approval before continuing to the next phase.
+• 
+• 
+• 
+• 
+10

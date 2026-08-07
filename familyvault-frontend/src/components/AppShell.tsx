@@ -5,6 +5,7 @@ import { useTheme } from '../theme/ThemeContext'
 
 const navItems = [
   { to: '/', label: 'Dashboard', end: true, icon: DashboardIcon },
+  { to: '/groups', label: 'Groups', end: false, icon: GroupsIcon },
   { to: '/members', label: 'Members', end: false, icon: MembersIcon },
   { to: '/audit', label: 'Audit', end: false, icon: AuditIcon },
 ] as const
@@ -144,6 +145,19 @@ function DashboardIcon() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M4 13h7V4H4v9Zm9 7h7V11h-7v9ZM4 20h7v-5H4v5Zm9-11h7V4h-7v5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function GroupsIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 6h7v7H4V6Zm9 0h7v4h-7V6ZM4 15h7v3H4v-3Zm9-3h7v6h-7v-6Z"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinejoin="round"

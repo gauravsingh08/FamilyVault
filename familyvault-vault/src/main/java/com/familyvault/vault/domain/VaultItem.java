@@ -5,8 +5,6 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
@@ -38,9 +36,8 @@ public class VaultItem {
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    private VaultCategory category;
+    private String category;
 
     @Column(length = 255)
     private String username;

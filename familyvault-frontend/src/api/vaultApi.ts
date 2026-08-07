@@ -4,7 +4,6 @@ import type {
   PageResponse,
   SharePermission,
   ShareResponse,
-  VaultCategory,
   VaultItem,
   VaultItemSummary,
 } from '../types'
@@ -12,7 +11,7 @@ import type {
 export interface VaultItemPayload {
   familyId: string
   title: string
-  category: VaultCategory
+  category: string
   username?: string
   secret: string
   notes?: string
@@ -21,7 +20,7 @@ export interface VaultItemPayload {
 
 export interface UpdateVaultItemPayload {
   title: string
-  category: VaultCategory
+  category: string
   username?: string
   secret: string
   notes?: string
@@ -29,10 +28,11 @@ export interface UpdateVaultItemPayload {
 }
 
 export const vaultApi = {
-  list(familyId: string, q?: string, category?: VaultCategory | '') {
+  list(familyId: string, q?: string, category?: string, groupId?: string) {
     const params = new URLSearchParams({ familyId })
     if (q) params.set('q', q)
     if (category) params.set('category', category)
+    if (groupId) params.set('groupId', groupId)
     return apiRequest<VaultItemSummary[]>(`/api/vault/items?${params.toString()}`)
   },
   get(id: string) {

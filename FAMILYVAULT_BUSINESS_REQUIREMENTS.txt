@@ -1,0 +1,446 @@
+================================================================================
+FAMILYVAULT — APPLICATION BUSINESS REQUIREMENTS, RULES, AND FLOWS
+================================================================================
+Purpose: Explain what the FamilyVault application does, who can do what, and how
+the main flows work. This document covers the product/application only (not AWS
+or infrastructure deployment).
+
+Last updated to match the current codebase (auth, vault, frontend).
+
+
+--------------------------------------------------------------------------------
+1. WHAT THE PRODUCT IS
+--------------------------------------------------------------------------------
+
+FamilyVault is a secure family credential manager.
+
+A household (a "family") shares logins and secrets in one place: Wi‑Fi passwords,
+streaming accounts, banking portals, software licenses, and similar credentials.
+
+Users:
+  - Register and create (or join) a family
+  - Store credentials with encrypted secrets
+  - Organize credentials with categories and groups (collections)
+  - Share access with family members by role, per-item share, or group assignment
+  - Owners/admins review an activity (audit) log
+
+
+--------------------------------------------------------------------------------
+2. CORE CONCEPTS
+--------------------------------------------------------------------------------
+
+USER
+  A registered person (email + password + first/last name).
+  One user can belong to multiple families.
+
+FAMILY
+  A workspace for one household (or similar group).
+  Credentials, members, categories (custom), groups, and audit logs belong to a
+  family. The UI always works in one "active family" at a time.
+
+ROLE (per family membership)
+  OWNER  — full control of the family workspace
+  ADMIN  — manage members and credentials broadly
+  MEMBER — can add credentials and manage what they create / are granted
+  VIEWER — read-only within visibility rules; cannot create or manage
+
+CREDENTIAL (vault item)
+  A saved secret entry: title, category, username/account, secret/password,
+  optional URL, optional notes. The secret is stored encrypted and only shown
+  when a permitted user opens the credential.
+
+CATEGORY
+  A label for a credential type (e.g. WiFi, Netflix, Banking).
+  Built-in system categories exist for everyone.
+  Families can also create custom categories for their own use.
+
+GROUP (collection)
+  A named bundle of credentials (e.g. "WiFi" containing wifi-one, wifi-two).
+  Groups can be assigned to members with VIEW or EDIT rights.
+  A group can be marked Restricted to limit who can see its credentials.
+
+SHARE (per credential)
+  Direct grant of VIEW or EDIT on one credential to one family member.
+
+AUDIT LOG
+  Activity history for a family (searches, views, creates, shares, group
+  changes, etc.). Visible to OWNER and ADMIN only.
+
+
+--------------------------------------------------------------------------------
+3. AUTHENTICATION AND SESSION
+--------------------------------------------------------------------------------
+
+3.1 Registration
+  - User provides: first name, last name, email, password, family name.
+  - System creates:
+      * the user account
+      * a new family with that family name
+      * membership of the user as OWNER of that family
+  - Email must be unique (case-insensitive). Email is stored lowercased.
+  - Password minimum length: 8 characters (max 100).
+  - Names and family name are required and length-limited.
+  - On success, user receives access + refresh tokens and is signed in.
+
+3.2 Login
+  - Email + password.
+  - Disabled accounts are rejected.
+  - On success, same token + user payload as registration.
+
+3.3 Session tokens
+  - Access token (JWT, short-lived, default ~15 minutes): used on API calls.
+  - Refresh token (longer-lived, default ~7 days): used to get a new access token.
+  - Refresh is rotating: using a refresh token invalidates it and issues a new
+    pair.
+  - Access JWT includes: user id, email, roles, family ids, and per-family roles.
+    It does NOT include first/last name.
+
+3.4 Logout
+  - Server revokes all active refresh tokens for the user.
+  - Client clears stored tokens and active-family selection.
+
+3.5 Active family
+  - If the user belongs to multiple families, the UI selects one active family
+    (remembered in browser storage).
+  - Dashboard, members, groups, audit, and credential actions apply to the
+    active family.
+
+
+--------------------------------------------------------------------------------
+4. FAMILY AND MEMBER MANAGEMENT
+--------------------------------------------------------------------------------
+
+4.1 Creating a family
+  - Happens automatically at registration (user becomes OWNER).
+  - Authenticated users can also create additional families via API
+    (creator becomes OWNER). The main UI focuses on the active family switcher.
+
+4.2 Adding members
+  - Only OWNER or ADMIN of that family.
+  - The person being added must already have a FamilyVault account
+    ("they must register first").
+  - Lookup is by email or user id.
+  - Assignable roles when adding: ADMIN, MEMBER, or VIEWER (never OWNER).
+  - Duplicate membership is rejected.
+
+4.3 Changing a member's role
+  - Only OWNER or ADMIN.
+  - Cannot change an OWNER's role.
+  - New role must be ADMIN, MEMBER, or VIEWER.
+
+4.4 Removing a member
+  - Only OWNER or ADMIN.
+  - Cannot remove the OWNER.
+  - A user cannot remove themselves through this flow
+    (leave-family is not implemented as a product flow yet).
+
+4.5 Listing members
+  - Any member of the family can see the member list.
+
+
+--------------------------------------------------------------------------------
+5. ROLE PERMISSION SUMMARY (PER FAMILY)
+--------------------------------------------------------------------------------
+
+Action                              OWNER   ADMIN   MEMBER   VIEWER
+---------------------------------------------------------------------------
+View non-restricted credentials       Y       Y       Y        Y
+Add credentials                       Y       Y       Y        N
+Edit own credentials                  Y       Y       Y        N
+Edit others' credentials*             Y       Y       *        N
+Delete own credentials                Y       Y       Y        N
+Delete others' credentials            Y       Y       N        N
+Share a credential (if creator/OA)    Y       Y       Y**      N
+Manage members                        Y       Y       N        N
+View audit log                        Y       Y       N        N
+Create custom category                Y       Y       Y        N
+Create / manage groups***             Y       Y       Y***     N
+Assign groups / restricted access     Y       Y       Y***     N
+
+*  MEMBER can edit another person's credential only if granted EDIT via
+   per-item share or group assignment.
+** MEMBER can share only credentials they created (or if they are OA).
+*** Group create: OWNER/ADMIN/MEMBER. Changing an existing group (edit,
+   delete, add/remove credentials, assign members): OWNER/ADMIN or the
+   group creator.
+
+
+--------------------------------------------------------------------------------
+6. CREDENTIALS (VAULT ITEMS)
+--------------------------------------------------------------------------------
+
+6.1 Fields
+  - Title (required)
+  - Category (required; must be a known system or family category code)
+  - Username / account (optional)
+  - Secret / password (required; stored encrypted at rest)
+  - URL (optional)
+  - Notes (optional)
+
+6.2 Create
+  - Allowed for OWNER, ADMIN, MEMBER (not VIEWER).
+  - Creator is recorded on the item.
+  - CREATE is written to the audit log.
+
+6.3 View / open
+  - Allowed if the user can see the item under visibility rules (§8).
+  - Opening a credential decrypts and shows the secret in the UI (with reveal).
+  - VIEW is written to the audit log.
+
+6.4 Update
+  - Allowed if canEdit (OWNER/ADMIN, creator, or EDIT grant via share/group),
+    and the user can view the item.
+  - VIEWER never edits.
+  - UPDATE is audited.
+
+6.5 Delete
+  - Allowed for OWNER/ADMIN or the creator (and user must still be able to view).
+  - DELETE is audited.
+
+6.6 List / search / filter
+  - Family members see credentials they are allowed to view.
+  - Search text matches title, username, and notes (case-insensitive).
+  - Optional category filter.
+  - Optional group filter (show only credentials in that collection).
+  - Results ordered by last updated (newest first).
+  - Empty "open dashboard" loads do NOT write a SEARCH audit entry.
+  - SEARCH is audited only when the user actually searches/filters
+    (query and/or category and/or group).
+
+
+--------------------------------------------------------------------------------
+7. CATEGORIES
+--------------------------------------------------------------------------------
+
+7.1 System (built-in) categories
+  Shared by all families. Examples include:
+    Netflix, Prime Video, Disney+ Hotstar, YouTube, Spotify,
+    WiFi, Router Admin, Banking, Credit Card, UPI/Wallet,
+    Email, Social Media, Shopping, Gaming, Software License,
+    Cloud Storage, Work, Education, Insurance, Government ID,
+    Utility Bill, Travel, Health, Other (code CUSTOM).
+
+  Built-in categories cannot be deleted.
+
+7.2 Custom categories
+  - Created by a family member who can add credentials (not VIEWER).
+  - Visible/usable by the whole family (family-scoped, not private to creator).
+  - Label is required; system derives an internal CODE (uppercase, underscores).
+  - Duplicate codes in the same family are rejected.
+  - Custom category cannot be deleted while any credential still uses it.
+  - Built-in categories cannot be deleted.
+
+7.3 UI behavior
+  - Category picker is searchable.
+  - At most 10 matching categories are shown at once.
+  - User can create a new custom category inline from the credential form.
+  - Search/filter category picker does not create categories.
+
+
+--------------------------------------------------------------------------------
+8. URLS ON CREDENTIALS
+--------------------------------------------------------------------------------
+
+  - Users may enter a full URL or a host/path without a scheme.
+  - UI helper chips: "www." and ".com" for faster entry.
+  - On save/blur, if no http/https scheme is present, the app prefixes https://.
+  - Credential cards can open the URL in a new browser tab (launch).
+  - Credential detail page shows the URL as a clickable link.
+  - Opening the card body still goes to the credential detail page; launch is a
+    separate control so the secret remains reachable in one click.
+
+
+--------------------------------------------------------------------------------
+9. PER-ITEM SHARING
+--------------------------------------------------------------------------------
+
+  - OWNER/ADMIN or the credential creator can manage shares.
+  - Share target: another user (typically a family member looked up in UI).
+  - Permissions:
+      VIEW — can see the credential (including under restricted rules)
+      EDIT — can change the credential (VIEWER role still cannot edit)
+  - Cannot share a credential with yourself.
+  - Re-sharing the same user updates the permission.
+  - SHARE / UNSHARE are audited.
+
+
+--------------------------------------------------------------------------------
+10. GROUPS (COLLECTIONS)
+--------------------------------------------------------------------------------
+
+10.1 Purpose
+  Organize related credentials (example: group "WiFi" with wifi-one, wifi-two)
+  and optionally grant access to many credentials at once by assigning the group
+  to members.
+
+10.2 Group properties
+  - Name (required)
+  - Description (optional)
+  - Color (optional, for UI)
+  - Restricted flag (default: false)
+  - Created by (user id)
+
+10.3 Who can manage groups
+  - Create group: OWNER, ADMIN, MEMBER (not VIEWER).
+  - Update / delete / add-remove credentials / assign members:
+      OWNER, ADMIN, or the group creator.
+
+10.4 Membership of credentials in groups
+  - A credential may belong to many groups (many-to-many).
+  - Adding a credential requires the actor to be able to view that credential.
+  - Credential and group must belong to the same family.
+  - Deleting a group does NOT delete the credentials; it only removes the
+    collection and its memberships/assignments.
+
+10.5 Assigning members to a group
+  - Assign VIEW or EDIT on the whole group.
+  - VIEW: helps satisfy visibility for restricted groups; does not override
+    VIEWER's inability to edit.
+  - EDIT: grants edit on credentials in the group (again, VIEWER role cannot
+    edit).
+  - Assignments are upserted (changing permission updates the existing row).
+
+10.6 Restricted groups and visibility (important)
+  Default (non-restricted) group:
+    - Organizes credentials for browsing/filtering.
+    - Does not hide credentials from normal family visibility.
+
+  Restricted group:
+    - If a credential is in ANY restricted group, that credential becomes
+      restricted ("most restrictive wins").
+    - Restricted credentials are visible only to:
+        * OWNER or ADMIN of the family
+        * the credential creator
+        * members assigned to a restricted group that contains the credential
+        * users with a direct per-item share on that credential
+    - Other family members (including ordinary MEMBERS/VIEWERS without grant)
+      do not see those credentials in lists or detail.
+
+  Group list visibility for a restricted group itself:
+    - OWNER/ADMIN, group creator, assigned members, or users who can see at
+      least one credential still visible inside it.
+
+10.7 UI surfaces
+  - Sidebar: Groups
+  - Dashboard: "Collections" strip (All + each group) to filter credentials
+  - Groups page: create/list collections
+  - Group detail: manage credentials in the group + assigned members
+  - Credential detail: show group chips; add/remove from groups
+
+
+--------------------------------------------------------------------------------
+11. DASHBOARD AND NAVIGATION (PRODUCT FLOWS)
+--------------------------------------------------------------------------------
+
+Signed-in shell navigation:
+  - Dashboard  — credentials for active family (search, category, group filter)
+  - Groups     — collections management
+  - Members    — family roster and member admin (if permitted)
+  - Audit      — activity log (OWNER/ADMIN only)
+  - Theme      — light/dark
+  - Log out
+
+Typical flows:
+
+A) New household
+   Register → auto family + OWNER → land on dashboard → add credentials →
+   optionally invite members (they must register first) → assign roles.
+
+B) Add a credential
+   Dashboard "Add credential" → fill title/category/secret/(url/notes) →
+   save → open detail → optionally add to groups / share.
+
+C) Organize Wi‑Fi style collections
+   Groups → create "WiFi" → open group → add wifi credentials →
+   assign members (VIEW or EDIT) → on dashboard, click the WiFi collection
+   pill to filter.
+
+D) Restrict sensitive credentials
+   Create group with Restricted enabled → add sensitive credentials →
+   assign only trusted members → others in the family no longer see those
+   items.
+
+E) Review activity
+   OWNER/ADMIN opens Audit → sees who did what, with name/initials and
+   readable details.
+
+
+--------------------------------------------------------------------------------
+12. AUDIT LOG RULES
+--------------------------------------------------------------------------------
+
+12.1 Who can view
+  OWNER and ADMIN of the family only.
+
+12.2 What is recorded (examples)
+  - CREATE / UPDATE / DELETE credential
+  - VIEW credential (when opened)
+  - SEARCH (only when filters/query are actually used; not empty dashboard load)
+  - SHARE / UNSHARE
+  - GROUP_CREATE / GROUP_UPDATE / GROUP_DELETE
+  - GROUP_ITEM_ADD / GROUP_ITEM_REMOVE
+  - GROUP_ASSIGN / GROUP_UNASSIGN
+
+12.3 Presentation
+  - Backend stores actor as user id.
+  - UI resolves actor to name + initials avatar using the family member list.
+  - UI humanizes detail strings (e.g. search text/category; share target names
+    when known).
+  - Pagination with "Load more".
+
+
+--------------------------------------------------------------------------------
+13. SECURITY RULES (APPLICATION-LEVEL)
+--------------------------------------------------------------------------------
+
+  - Passwords are hashed (not stored plain).
+  - Credential secrets are encrypted at rest by the vault service.
+  - Secrets are returned only on credential detail fetch to authorized users,
+    not in list/summary responses.
+  - Authorization is enforced on the server for every vault/auth action;
+    UI hiding of buttons is convenience only.
+  - VIEWER cannot create credentials, manage members, manage groups, or edit
+    even if somehow assigned EDIT at share/group level (role blocks edit).
+  - Restricted visibility is enforced on list and get paths.
+
+
+--------------------------------------------------------------------------------
+14. VALIDATION CHEAT SHEET
+--------------------------------------------------------------------------------
+
+Register
+  email: required, valid email, unique
+  password: required, 8–100 chars
+  firstName / lastName: required, max 100
+  familyName: required, max 150
+
+Credential
+  title: required, max 200
+  category: required, must exist for family
+  secret: required (create/update)
+  username: optional, max 255
+  notes: optional, max 4000
+  url: optional, max 500
+
+Category (custom)
+  label: required, max 80 → generates code max 50
+
+Group
+  name: required, max 120
+  description: optional, max 500
+  restricted: true/false
+  member permission: VIEW or EDIT
+
+
+--------------------------------------------------------------------------------
+15. OUT OF SCOPE FOR THIS DOCUMENT
+--------------------------------------------------------------------------------
+
+  - AWS / ECS / ECR / RDS / domains / HTTPS certificates
+  - CI/CD and deployment runbooks
+  - Future features not yet implemented (e.g. leave-family flow, profile photos)
+
+
+================================================================================
+END OF DOCUMENT
+================================================================================

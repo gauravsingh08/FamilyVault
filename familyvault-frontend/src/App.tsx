@@ -1,9 +1,12 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
+import { CategoryProvider } from './categories/CategoryContext'
 import { AppShell } from './components/AppShell'
 import { AuditPage } from './pages/AuditPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { GroupDetailPage } from './pages/GroupDetailPage'
+import { GroupsPage } from './pages/GroupsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MembersPage } from './pages/MembersPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -19,9 +22,17 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route element={<ProtectedRoute />}>
-              <Route element={<AppShell />}>
+              <Route
+                element={
+                  <CategoryProvider>
+                    <AppShell />
+                  </CategoryProvider>
+                }
+              >
                 <Route index element={<DashboardPage />} />
                 <Route path="members" element={<MembersPage />} />
+                <Route path="groups" element={<GroupsPage />} />
+                <Route path="groups/:id" element={<GroupDetailPage />} />
                 <Route path="items/new" element={<NewVaultItemPage />} />
                 <Route path="items/:id" element={<VaultItemPage />} />
                 <Route path="audit" element={<AuditPage />} />

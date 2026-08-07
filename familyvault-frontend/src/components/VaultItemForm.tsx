@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import type { VaultCategory, VaultItem } from '../types'
-import { CATEGORIES } from '../types'
+import type { VaultItem } from '../types'
+import { CategorySelect } from './CategorySelect'
+import { UrlField, normalizeUrl } from './UrlField'
 
 export interface VaultFormValues {
   title: string
-  category: VaultCategory
+  category: string
   username: string
   secret: string
   notes: string
@@ -35,7 +36,10 @@ export function VaultItemForm({ initial, submitLabel, onSubmit, onCancel }: Vaul
     setError('')
     setSaving(true)
     try {
-      await onSubmit(values)
+      await onSubmit({
+        ...values,
+        url: values.url ? normalizeUrl(values.url) : '',
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save item')
     } finally {
@@ -54,17 +58,12 @@ export function VaultItemForm({ initial, submitLabel, onSubmit, onCancel }: Vaul
         />
       </Field>
       <Field label="Category">
-        <select
+        <CategorySelect
           value={values.category}
-          onChange={(e) => setValues({ ...values, category: e.target.value as VaultCategory })}
-          className="field-input"
-        >
-          {CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category.replaceAll('_', ' ')}
-            </option>
-          ))}
-        </select>
+          onChange={(category) => setValues({ ...values, category })}
+          allowEmpty={false}
+          allowCreate
+        />
       </Field>
       <Field label="Username / account">
         <input
@@ -83,11 +82,7 @@ export function VaultItemForm({ initial, submitLabel, onSubmit, onCancel }: Vaul
         />
       </Field>
       <Field label="URL">
-        <input
-          value={values.url}
-          onChange={(e) => setValues({ ...values, url: e.target.value })}
-          className="field-input"
-        />
+        <UrlField value={values.url} onChange={(url) => setValues({ ...values, url })} />
       </Field>
       <Field label="Notes">
         <textarea

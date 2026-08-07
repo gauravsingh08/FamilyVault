@@ -2,16 +2,6 @@ export type RoleName = 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER'
 
 export type AssignableRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
 
-export type VaultCategory =
-  | 'NETFLIX'
-  | 'YOUTUBE'
-  | 'SPOTIFY'
-  | 'PRIME_VIDEO'
-  | 'WIFI'
-  | 'SOFTWARE_LICENSE'
-  | 'GAMING'
-  | 'CUSTOM'
-
 export type SharePermission = 'VIEW' | 'EDIT'
 
 export interface FamilyMembership {
@@ -52,12 +42,22 @@ export interface AuthResponse {
   user: User
 }
 
+export interface CategoryDef {
+  id: string
+  familyId?: string | null
+  code: string
+  label: string
+  icon?: string | null
+  system: boolean
+  createdAt: string
+}
+
 export interface VaultItemSummary {
   id: string
   familyId: string
   createdBy: string
   title: string
-  category: VaultCategory
+  category: string
   username?: string | null
   url?: string | null
   canEdit: boolean
@@ -70,6 +70,29 @@ export interface VaultItem extends VaultItemSummary {
   secret: string
   notes?: string | null
   createdAt: string
+}
+
+export interface VaultGroup {
+  id: string
+  familyId: string
+  name: string
+  description?: string | null
+  color?: string | null
+  icon?: string | null
+  restricted: boolean
+  createdBy: string
+  itemCount: number
+  memberUserIds: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface VaultGroupMember {
+  groupId: string
+  userId: string
+  permission: SharePermission
+  assignedBy: string
+  assignedAt: string
 }
 
 export interface ShareResponse {
@@ -98,14 +121,3 @@ export interface PageResponse<T> {
   totalElements: number
   totalPages: number
 }
-
-export const CATEGORIES: VaultCategory[] = [
-  'NETFLIX',
-  'YOUTUBE',
-  'SPOTIFY',
-  'PRIME_VIDEO',
-  'WIFI',
-  'SOFTWARE_LICENSE',
-  'GAMING',
-  'CUSTOM',
-]
