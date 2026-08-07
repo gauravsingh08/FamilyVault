@@ -14,6 +14,9 @@ public record VaultItemSummaryResponse(
         boolean canEdit,
         boolean canShare,
         boolean canDelete,
+        boolean favorite,
+        Instant expiresAt,
+        Integer remindBeforeDays,
         Instant updatedAt
 ) {
 }

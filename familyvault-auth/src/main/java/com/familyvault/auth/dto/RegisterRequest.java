@@ -9,6 +9,7 @@ public record RegisterRequest(
         @NotBlank @Size(min = 8, max = 100) String password,
         @NotBlank @Size(max = 100) String firstName,
         @NotBlank @Size(max = 100) String lastName,
-        @NotBlank @Size(max = 150) String familyName
+        @Size(max = 150) String familyName,
+        @Size(max = 128) String invitationToken
 ) {
 }

@@ -4,6 +4,12 @@ export type AssignableRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
 
 export type SharePermission = 'VIEW' | 'EDIT'
 
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED'
+
+export type PasswordStrength = 'WEAK' | 'MEDIUM' | 'STRONG'
+
+export type QrType = 'WIFI' | 'URL' | 'SECURE_SHARE'
+
 export interface FamilyMembership {
   familyId: string
   familyName: string
@@ -42,6 +48,30 @@ export interface AuthResponse {
   user: User
 }
 
+export interface Invitation {
+  id: string
+  familyId: string
+  familyName: string
+  invitedEmail: string
+  invitedBy: string
+  role: AssignableRole
+  token: string
+  status: InvitationStatus
+  expiresAt: string
+  createdAt: string
+}
+
+export interface InvitationPreview {
+  id: string
+  familyId: string
+  familyName: string
+  invitedEmail: string
+  role: AssignableRole
+  status: InvitationStatus
+  expiresAt: string
+  accountExists: boolean
+}
+
 export interface CategoryDef {
   id: string
   familyId?: string | null
@@ -63,13 +93,73 @@ export interface VaultItemSummary {
   canEdit: boolean
   canShare: boolean
   canDelete: boolean
+  favorite: boolean
+  expiresAt?: string | null
+  remindBeforeDays?: number | null
   updatedAt: string
 }
 
 export interface VaultItem extends VaultItemSummary {
   secret: string
   notes?: string | null
+  deleted: boolean
+  deletedAt?: string | null
   createdAt: string
+}
+
+export interface PasswordHistoryEntry {
+  id: string
+  credentialId: string
+  changedBy: string
+  changedAt: string
+}
+
+export interface HealthItem {
+  id: string
+  title: string
+  category: string
+  strength: PasswordStrength
+  recommendation: string
+}
+
+export interface DuplicateGroup {
+  recommendation: string
+  items: HealthItem[]
+}
+
+export interface PasswordHealth {
+  weakCount: number
+  mediumCount: number
+  strongCount: number
+  duplicateCount: number
+  reusedCount: number
+  weakPasswords: HealthItem[]
+  mediumPasswords: HealthItem[]
+  strongPasswords: HealthItem[]
+  duplicatePasswords: DuplicateGroup[]
+  reusedPasswords: DuplicateGroup[]
+}
+
+export interface QrToken {
+  id: string
+  vaultItemId: string
+  qrType: QrType
+  token: string
+  payload: string
+  expiresAt: string
+  maxUses?: number | null
+  useCount: number
+  revoked: boolean
+  createdAt: string
+}
+
+export interface QrRedeem {
+  vaultItemId: string
+  title: string
+  username?: string | null
+  secret: string
+  url?: string | null
+  qrType: QrType
 }
 
 export interface VaultGroup {

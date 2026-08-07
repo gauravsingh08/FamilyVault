@@ -10,6 +10,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import com.familyvault.auth.domain.Family;
 import com.familyvault.auth.domain.FamilyMember;
@@ -41,6 +42,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final InvitationService invitationService;
     private final UserMapper userMapper;
 
     public AuthService(
@@ -52,6 +54,7 @@ public class AuthService {
             AuthenticationManager authenticationManager,
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
+            InvitationService invitationService,
             UserMapper userMapper
     ) {
         this.userRepository = userRepository;
@@ -62,6 +65,7 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.invitationService = invitationService;
         this.userMapper = userMapper;
     }
 
@@ -71,8 +75,10 @@ public class AuthService {
             throw new ApiException(HttpStatus.CONFLICT, "Email already registered");
         }
 
-        Role ownerRole = roleRepository.findByName(RoleName.OWNER)
-                .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "OWNER role not configured"));
+        boolean viaInvitation = StringUtils.hasText(request.invitationToken());
+        if (!viaInvitation && !StringUtils.hasText(request.familyName())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Family name is required");
+        }
 
         User user = User.builder()
                 .email(request.email().trim().toLowerCase())
@@ -82,18 +88,25 @@ public class AuthService {
                 .build();
         userRepository.save(user);
 
-        Family family = Family.builder()
-                .name(request.familyName().trim())
-                .createdBy(user)
-                .build();
-        familyRepository.save(family);
+        if (viaInvitation) {
+            invitationService.acceptForNewUser(user, request.invitationToken());
+        } else {
+            Role ownerRole = roleRepository.findByName(RoleName.OWNER)
+                    .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "OWNER role not configured"));
 
-        FamilyMember membership = FamilyMember.builder()
-                .family(family)
-                .user(user)
-                .role(ownerRole)
-                .build();
-        familyMemberRepository.save(membership);
+            Family family = Family.builder()
+                    .name(request.familyName().trim())
+                    .createdBy(user)
+                    .build();
+            familyRepository.save(family);
+
+            FamilyMember membership = FamilyMember.builder()
+                    .family(family)
+                    .user(user)
+                    .role(ownerRole)
+                    .build();
+            familyMemberRepository.save(membership);
+        }
 
         return issueAuthResponse(user);
     }

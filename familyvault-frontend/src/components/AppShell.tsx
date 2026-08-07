@@ -7,6 +7,8 @@ const navItems = [
   { to: '/', label: 'Dashboard', end: true, icon: DashboardIcon },
   { to: '/groups', label: 'Groups', end: false, icon: GroupsIcon },
   { to: '/members', label: 'Members', end: false, icon: MembersIcon },
+  { to: '/health', label: 'Health', end: false, icon: HealthIcon },
+  { to: '/trash', label: 'Trash', end: false, icon: TrashIcon },
   { to: '/audit', label: 'Audit', end: false, icon: AuditIcon },
 ] as const
 
@@ -188,6 +190,33 @@ function AuditIcon() {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function HealthIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   )

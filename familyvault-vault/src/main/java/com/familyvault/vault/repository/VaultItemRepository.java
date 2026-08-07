@@ -14,15 +14,15 @@ public interface VaultItemRepository extends JpaRepository<VaultItem, UUID> {
 
     Optional<VaultItem> findByIdAndFamilyId(UUID id, UUID familyId);
 
-    boolean existsByFamilyIdAndCategory(UUID familyId, String category);
+    boolean existsByFamilyIdAndCategoryAndDeletedFalse(UUID familyId, String category);
 
-    long countByFamilyIdAndCategory(UUID familyId, String category);
+    long countByFamilyIdAndCategoryAndDeletedFalse(UUID familyId, String category);
 
     List<VaultItem> findByFamilyIdAndCreatedBy(UUID familyId, UUID createdBy);
 
     @Query("""
             select v.id from VaultItem v
-            where v.familyId = :familyId and v.createdBy = :createdBy
+            where v.familyId = :familyId and v.createdBy = :createdBy and v.deleted = false
             """)
     List<UUID> findIdsByFamilyIdAndCreatedBy(
             @Param("familyId") UUID familyId,
@@ -32,6 +32,7 @@ public interface VaultItemRepository extends JpaRepository<VaultItem, UUID> {
     @Query("""
             select v from VaultItem v
             where v.familyId = :familyId
+              and v.deleted = false
               and (:category is null or v.category = :category)
               and (
                    :q = ''
@@ -46,4 +47,18 @@ public interface VaultItemRepository extends JpaRepository<VaultItem, UUID> {
             @Param("q") String q,
             @Param("category") String category
     );
+
+    @Query("""
+            select v from VaultItem v
+            where v.familyId = :familyId and v.deleted = true
+            order by v.deletedAt desc
+            """)
+    List<VaultItem> findTrash(@Param("familyId") UUID familyId);
+
+    @Query("""
+            select v from VaultItem v
+            where v.familyId = :familyId and v.deleted = false
+            order by v.updatedAt desc
+            """)
+    List<VaultItem> findActiveByFamilyId(@Param("familyId") UUID familyId);
 }

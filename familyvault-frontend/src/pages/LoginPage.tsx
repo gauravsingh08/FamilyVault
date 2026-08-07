@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 
 export function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const inviteToken = searchParams.get('invite') || ''
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   if (user) {
-    return <Navigate to="/" replace />
+    return <Navigate to={inviteToken ? `/invite/${inviteToken}` : '/'} replace />
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -20,7 +22,7 @@ export function LoginPage() {
     setLoading(true)
     try {
       await login({ email, password })
-      navigate('/')
+      navigate(inviteToken ? `/invite/${inviteToken}` : '/')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
@@ -79,7 +81,7 @@ export function AuthLayout({
 }: {
   title: string
   subtitle: string
-  footer: React.ReactNode
+  footer?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
@@ -91,7 +93,7 @@ export function AuthLayout({
         <div className="rounded border border-[var(--fv-border)] bg-[var(--fv-panel)]/90 p-6 shadow-sm">
           {children}
         </div>
-        <p className="mt-6 text-center text-sm text-[var(--fv-muted)]">{footer}</p>
+        {footer && <p className="mt-6 text-center text-sm text-[var(--fv-muted)]">{footer}</p>}
       </div>
     </div>
   )

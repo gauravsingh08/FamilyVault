@@ -7,16 +7,18 @@ import { useAuth } from '../auth/AuthContext'
 import { MemberAvatarStack } from '../components/MemberAvatar'
 import { SearchBar } from '../components/SearchBar'
 import { VaultItemList } from '../components/VaultItemList'
-import type { FamilyMember, VaultGroup, VaultItemSummary } from '../types'
+import type { FamilyMember, PasswordHealth, VaultGroup, VaultItemSummary } from '../types'
 
 export function DashboardPage() {
   const { activeFamilyId, user, canAddCredentials, activeFamilyRole } = useAuth()
   const [items, setItems] = useState<VaultItemSummary[]>([])
   const [groups, setGroups] = useState<VaultGroup[]>([])
   const [members, setMembers] = useState<FamilyMember[]>([])
+  const [health, setHealth] = useState<PasswordHealth | null>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [groupId, setGroupId] = useState('')
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -24,20 +26,38 @@ export function DashboardPage() {
   const membersById = useMemo(() => new Map(members.map((m) => [m.userId, m])), [members])
   const activeGroup = groups.find((g) => g.id === groupId)
 
+  const now = Date.now()
+  const favorites = items.filter((item) => item.favorite)
+  const expiringSoon = items.filter((item) => {
+    if (!item.expiresAt) return false
+    const expires = new Date(item.expiresAt).getTime()
+    const days = item.remindBeforeDays ?? 14
+    const remindMs = days * 24 * 60 * 60 * 1000
+    return expires >= now && expires - now <= remindMs
+  })
+  const expired = items.filter((item) => item.expiresAt && new Date(item.expiresAt).getTime() < now)
+
   useEffect(() => {
     if (!activeFamilyId) {
       setGroups([])
       setMembers([])
+      setHealth(null)
       return
     }
-    void Promise.all([groupApi.list(activeFamilyId), familyApi.listMembers(activeFamilyId)])
-      .then(([groupList, memberList]) => {
+    void Promise.all([
+      groupApi.list(activeFamilyId),
+      familyApi.listMembers(activeFamilyId),
+      vaultApi.passwordHealth(activeFamilyId).catch(() => null),
+    ])
+      .then(([groupList, memberList, healthData]) => {
         setGroups(groupList)
         setMembers(memberList)
+        setHealth(healthData)
       })
       .catch(() => {
         setGroups([])
         setMembers([])
+        setHealth(null)
       })
   }, [activeFamilyId])
 
@@ -52,14 +72,22 @@ export function DashboardPage() {
       setLoading(true)
       setError('')
       void vaultApi
-        .list(activeFamilyId, query, category, groupId || undefined)
+        .list(activeFamilyId, query, category, groupId || undefined, favoritesOnly || undefined)
         .then(setItems)
         .catch((err: Error) => setError(err.message))
         .finally(() => setLoading(false))
     }, 250)
 
     return () => window.clearTimeout(handle)
-  }, [activeFamilyId, query, category, groupId])
+  }, [activeFamilyId, query, category, groupId, favoritesOnly])
+
+  function refreshFavorite(item: VaultItemSummary) {
+    void vaultApi.toggleFavorite(item.id).then(() => {
+      setItems((prev) =>
+        prev.map((i) => (i.id === item.id ? { ...i, favorite: !i.favorite } : i)),
+      )
+    })
+  }
 
   return (
     <div className="space-y-6">
@@ -74,19 +102,60 @@ export function DashboardPage() {
             {activeFamilyRole === 'VIEWER' ? ' You have view-only access in this family.' : ''}
           </p>
         </div>
-        {canAddCredentials ? (
+        <div className="flex flex-wrap gap-2">
           <Link
-            to="/items/new"
-            className="rounded bg-[var(--fv-accent)] px-4 py-3 font-medium text-[var(--fv-on-accent)]"
+            to="/trash"
+            className="rounded border border-[var(--fv-border)] px-4 py-3 text-sm text-[var(--fv-text)]"
           >
-            Add credential
+            Trash
           </Link>
-        ) : (
-          <span className="rounded border border-[var(--fv-border)] px-4 py-3 text-sm text-[var(--fv-muted)]">
-            View only
-          </span>
-        )}
+          <Link
+            to="/health"
+            className="rounded border border-[var(--fv-border)] px-4 py-3 text-sm text-[var(--fv-text)]"
+          >
+            Password health
+          </Link>
+          {canAddCredentials ? (
+            <Link
+              to="/items/new"
+              className="rounded bg-[var(--fv-accent)] px-4 py-3 font-medium text-[var(--fv-on-accent)]"
+            >
+              Add credential
+            </Link>
+          ) : (
+            <span className="rounded border border-[var(--fv-border)] px-4 py-3 text-sm text-[var(--fv-muted)]">
+              View only
+            </span>
+          )}
+        </div>
       </div>
+
+      {(health || expiringSoon.length > 0 || expired.length > 0) && (
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Weak passwords" value={health?.weakCount ?? 0} tone="danger" />
+          <StatCard label="Duplicate passwords" value={health?.duplicateCount ?? 0} tone="warn" />
+          <StatCard label="Expiring soon" value={expiringSoon.length} tone="warn" />
+          <StatCard label="Expired" value={expired.length} tone="danger" />
+        </section>
+      )}
+
+      {favorites.length > 0 && !favoritesOnly && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-medium uppercase tracking-[0.16em] text-[var(--fv-muted)]">
+              Favorites
+            </h2>
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly(true)}
+              className="text-sm text-[var(--fv-accent)] hover:underline"
+            >
+              Show only favorites
+            </button>
+          </div>
+          <VaultItemList items={favorites.slice(0, 4)} onToggleFavorite={refreshFavorite} />
+        </section>
+      )}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -158,19 +227,52 @@ export function DashboardPage() {
         )}
       </section>
 
-      <SearchBar
-        query={query}
-        category={category}
-        onQueryChange={setQuery}
-        onCategoryChange={setCategory}
-      />
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <SearchBar
+            query={query}
+            category={category}
+            onQueryChange={setQuery}
+            onCategoryChange={setCategory}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setFavoritesOnly((v) => !v)}
+          className={`mb-0.5 rounded border px-3 py-2 text-sm ${
+            favoritesOnly
+              ? 'border-[var(--fv-accent)] bg-[var(--fv-accent)]/15 text-[var(--fv-accent)]'
+              : 'border-[var(--fv-border)] text-[var(--fv-muted)]'
+          }`}
+        >
+          ★ Favorites
+        </button>
+      </div>
 
       {error && <p className="text-sm text-[var(--fv-danger)]">{error}</p>}
       {loading ? (
         <p className="text-[var(--fv-muted)]">Loading credentials…</p>
       ) : (
-        <VaultItemList items={items} />
+        <VaultItemList items={items} onToggleFavorite={refreshFavorite} />
       )}
+    </div>
+  )
+}
+
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: number
+  tone: 'danger' | 'warn'
+}) {
+  const color = tone === 'danger' ? 'text-[var(--fv-danger)]' : 'text-amber-600'
+  return (
+    <div className="rounded border border-[var(--fv-border)] bg-[var(--fv-panel)]/80 px-4 py-3">
+      <p className="text-xs uppercase tracking-[0.14em] text-[var(--fv-muted)]">{label}</p>
+      <p className={`mt-1 text-2xl font-semibold ${color}`}>{value}</p>
     </div>
   )
 }

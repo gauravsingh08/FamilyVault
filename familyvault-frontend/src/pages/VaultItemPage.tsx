@@ -4,9 +4,17 @@ import { groupApi } from '../api/groupApi'
 import { vaultApi } from '../api/vaultApi'
 import { useAuth } from '../auth/AuthContext'
 import { useCategories } from '../categories/CategoryContext'
+import { QrPanel } from '../components/QrPanel'
 import { ShareModal } from '../components/ShareModal'
 import { VaultItemForm, type VaultFormValues } from '../components/VaultItemForm'
-import type { VaultGroup, VaultItem } from '../types'
+import type { PasswordHistoryEntry, QrToken, QrType, VaultGroup, VaultItem } from '../types'
+
+function expiryPayload(values: VaultFormValues) {
+  return {
+    expiresAt: values.expiresAt ? new Date(`${values.expiresAt}T00:00:00`).toISOString() : null,
+    remindBeforeDays: values.remindBeforeDays ? Number(values.remindBeforeDays) : null,
+  }
+}
 
 export function NewVaultItemPage() {
   const { activeFamilyId, canAddCredentials } = useAuth()
@@ -25,6 +33,7 @@ export function NewVaultItemPage() {
   }
 
   async function handleCreate(values: VaultFormValues) {
+    const expiry = expiryPayload(values)
     const created = await vaultApi.create({
       familyId: activeFamilyId!,
       title: values.title,
@@ -33,6 +42,8 @@ export function NewVaultItemPage() {
       secret: values.secret,
       notes: values.notes || undefined,
       url: values.url || undefined,
+      expiresAt: expiry.expiresAt,
+      remindBeforeDays: expiry.remindBeforeDays,
     })
     navigate(`/items/${created.id}`)
   }
@@ -55,11 +66,13 @@ export function NewVaultItemPage() {
 export function VaultItemPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const { canAddCredentials } = useAuth()
+  const { canAddCredentials, user, activeFamilyRole } = useAuth()
   const { labelFor } = useCategories()
   const [item, setItem] = useState<VaultItem | null>(null)
   const [groups, setGroups] = useState<VaultGroup[]>([])
   const [allGroups, setAllGroups] = useState<VaultGroup[]>([])
+  const [history, setHistory] = useState<PasswordHistoryEntry[]>([])
+  const [qrTokens, setQrTokens] = useState<QrToken[]>([])
   const [editing, setEditing] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [showSecret, setShowSecret] = useState(false)
@@ -76,6 +89,15 @@ export function VaultItemPage() {
     setAllGroups(familyGroups)
   }
 
+  async function loadExtras(itemId: string, canShare: boolean) {
+    const [historyList, qrList] = await Promise.all([
+      vaultApi.history(itemId),
+      canShare ? vaultApi.listQr(itemId).catch(() => []) : Promise.resolve([]),
+    ])
+    setHistory(historyList)
+    setQrTokens(qrList)
+  }
+
   useEffect(() => {
     setLoading(true)
     void vaultApi
@@ -83,12 +105,14 @@ export function VaultItemPage() {
       .then(async (data) => {
         setItem(data)
         await loadGroups(data.familyId, data.id)
+        await loadExtras(data.id, data.canShare)
       })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false))
   }, [id])
 
   async function handleUpdate(values: VaultFormValues) {
+    const expiry = expiryPayload(values)
     const updated = await vaultApi.update(id, {
       title: values.title,
       category: values.category,
@@ -96,15 +120,38 @@ export function VaultItemPage() {
       secret: values.secret,
       notes: values.notes || undefined,
       url: values.url || undefined,
+      expiresAt: expiry.expiresAt,
+      remindBeforeDays: expiry.remindBeforeDays,
     })
     setItem(updated)
     setEditing(false)
+    await loadExtras(updated.id, updated.canShare)
   }
 
   async function handleDelete() {
-    if (!window.confirm('Delete this credential?')) return
+    if (!window.confirm('Move this credential to trash?')) return
     await vaultApi.remove(id)
-    navigate('/')
+    navigate('/trash')
+  }
+
+  async function handleRestore() {
+    const restored = await vaultApi.restore(id)
+    setItem(restored)
+  }
+
+  async function handleFavorite() {
+    if (!item) return
+    const updated = await vaultApi.toggleFavorite(item.id)
+    setItem(updated)
+  }
+
+  async function handleRestorePassword(historyId: string) {
+    if (!window.confirm('Restore this previous password? Current password will be saved to history.')) {
+      return
+    }
+    const updated = await vaultApi.restorePassword(id, historyId)
+    setItem(updated)
+    await loadExtras(id, updated.canShare)
   }
 
   async function handleAddToGroup() {
@@ -138,6 +185,8 @@ export function VaultItemPage() {
       ? item.url
       : `https://${item.url}`
     : null
+  const canRestorePassword =
+    activeFamilyRole === 'OWNER' || item.createdBy === user?.id
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -148,34 +197,56 @@ export function VaultItemPage() {
           </Link>
           <h1 className="mt-3 text-3xl font-semibold text-[var(--fv-text)]">{item.title}</h1>
           <p className="mt-1 text-[var(--fv-accent)]">{labelFor(item.category)}</p>
+          {item.deleted && (
+            <p className="mt-2 text-sm text-[var(--fv-danger)]">This credential is in trash.</p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {item.canEdit && (
+          <button
+            type="button"
+            onClick={() => void handleFavorite()}
+            className="rounded border border-[var(--fv-border)] px-3 py-2 text-sm"
+          >
+            {item.favorite ? '★ Favorited' : '☆ Favorite'}
+          </button>
+          {item.deleted ? (
             <button
               type="button"
-              onClick={() => setEditing((v) => !v)}
-              className="rounded border border-[var(--fv-border)] px-3 py-2 text-sm text-[var(--fv-text)]"
+              onClick={() => void handleRestore()}
+              className="rounded border border-[var(--fv-border)] px-3 py-2 text-sm"
             >
-              {editing ? 'Cancel edit' : 'Edit'}
+              Restore
             </button>
-          )}
-          {item.canShare && (
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="rounded border border-[var(--fv-border)] px-3 py-2 text-sm text-[var(--fv-text)]"
-            >
-              Share
-            </button>
-          )}
-          {item.canDelete && (
-            <button
-              type="button"
-              onClick={() => void handleDelete()}
-              className="rounded border border-[var(--fv-danger)]/40 px-3 py-2 text-sm text-[var(--fv-danger)]"
-            >
-              Delete
-            </button>
+          ) : (
+            <>
+              {item.canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setEditing((v) => !v)}
+                  className="rounded border border-[var(--fv-border)] px-3 py-2 text-sm text-[var(--fv-text)]"
+                >
+                  {editing ? 'Cancel edit' : 'Edit'}
+                </button>
+              )}
+              {item.canShare && (
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="rounded border border-[var(--fv-border)] px-3 py-2 text-sm text-[var(--fv-text)]"
+                >
+                  Share
+                </button>
+              )}
+              {item.canDelete && (
+                <button
+                  type="button"
+                  onClick={() => void handleDelete()}
+                  className="rounded border border-[var(--fv-danger)]/40 px-3 py-2 text-sm text-[var(--fv-danger)]"
+                >
+                  Move to trash
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -231,8 +302,69 @@ export function VaultItemPage() {
               <p className="text-[var(--fv-text)]">—</p>
             )}
           </div>
+          <Detail
+            label="Expires"
+            value={
+              item.expiresAt
+                ? `${new Date(item.expiresAt).toLocaleDateString()}${
+                    item.remindBeforeDays != null
+                      ? ` (remind ${item.remindBeforeDays} days before)`
+                      : ''
+                  }`
+                : '—'
+            }
+          />
           <Detail label="Notes" value={item.notes || '—'} />
         </div>
+      )}
+
+      <div className="space-y-3 rounded border border-[var(--fv-border)] bg-[var(--fv-panel)]/80 p-6">
+        <h2 className="text-lg font-medium text-[var(--fv-text)]">Password history</h2>
+        {history.length === 0 && <p className="text-sm text-[var(--fv-muted)]">No history yet.</p>}
+        <ul className="space-y-2">
+          {history.map((entry) => (
+            <li
+              key={entry.id}
+              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <span className="text-[var(--fv-muted)]">
+                Changed {new Date(entry.changedAt).toLocaleString()}
+              </span>
+              {canRestorePassword && !item.deleted && (
+                <button
+                  type="button"
+                  onClick={() => void handleRestorePassword(entry.id)}
+                  className="text-[var(--fv-accent)]"
+                >
+                  Restore
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {!item.deleted && item.canShare && (
+        <QrPanel
+          tokens={qrTokens}
+          onGenerate={async (qrType: QrType) => {
+            const created = await vaultApi.generateQr(
+              item.id,
+              qrType,
+              qrType === 'SECURE_SHARE' ? 1 : 7,
+              qrType === 'SECURE_SHARE' ? 1 : undefined,
+            )
+            setQrTokens((prev) => [created, ...prev])
+          }}
+          onRevoke={async (qrId) => {
+            const updated = await vaultApi.revokeQr(item.id, qrId)
+            setQrTokens((prev) => prev.map((t) => (t.id === qrId ? updated : t)))
+          }}
+          onRegenerate={async (qrId) => {
+            const created = await vaultApi.regenerateQr(item.id, qrId)
+            setQrTokens((prev) => [created, ...prev.map((t) => (t.id === qrId ? { ...t, revoked: true } : t))])
+          }}
+        />
       )}
 
       <div className="space-y-3 rounded border border-[var(--fv-border)] bg-[var(--fv-panel)]/80 p-6">
@@ -266,7 +398,7 @@ export function VaultItemPage() {
             <p className="text-sm text-[var(--fv-muted)]">Not in any group yet.</p>
           )}
         </div>
-        {canAddCredentials && availableGroups.length > 0 && (
+        {canAddCredentials && availableGroups.length > 0 && !item.deleted && (
           <div className="flex flex-col gap-2 sm:flex-row">
             <select
               value={addingGroupId}

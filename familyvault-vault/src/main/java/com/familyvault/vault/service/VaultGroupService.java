@@ -159,6 +159,9 @@ public class VaultGroupService {
         requireCanManageGroup(principal, group);
         VaultItem item = vaultItemRepository.findById(itemId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Vault item not found"));
+        if (item.isDeleted()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot add a trashed credential to a group");
+        }
         if (!item.getFamilyId().equals(group.getFamilyId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Credential belongs to a different family");
         }
