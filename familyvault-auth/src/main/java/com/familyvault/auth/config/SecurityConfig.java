@@ -53,6 +53,7 @@ public class SecurityConfig {
                                 "/api/auth/refresh"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/ping").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/invitations/*").permitAll()
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider(passwordEncoder()))

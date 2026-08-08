@@ -6,7 +6,8 @@ export interface RegisterPayload {
   password: string
   firstName: string
   lastName: string
-  familyName: string
+  familyName?: string
+  invitationToken?: string
 }
 
 export interface LoginPayload {

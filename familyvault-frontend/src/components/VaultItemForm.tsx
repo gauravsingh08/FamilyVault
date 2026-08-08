@@ -10,6 +10,8 @@ export interface VaultFormValues {
   secret: string
   notes: string
   url: string
+  expiresAt: string
+  remindBeforeDays: string
 }
 
 interface VaultItemFormProps {
@@ -17,6 +19,13 @@ interface VaultItemFormProps {
   submitLabel: string
   onSubmit: (values: VaultFormValues) => Promise<void>
   onCancel?: () => void
+}
+
+function toLocalDateInput(value?: string | null) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toISOString().slice(0, 10)
 }
 
 export function VaultItemForm({ initial, submitLabel, onSubmit, onCancel }: VaultItemFormProps) {
@@ -27,6 +36,9 @@ export function VaultItemForm({ initial, submitLabel, onSubmit, onCancel }: Vaul
     secret: initial?.secret ?? '',
     notes: initial?.notes ?? '',
     url: initial?.url ?? '',
+    expiresAt: toLocalDateInput(initial?.expiresAt),
+    remindBeforeDays:
+      initial?.remindBeforeDays != null ? String(initial.remindBeforeDays) : '',
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -84,6 +96,26 @@ export function VaultItemForm({ initial, submitLabel, onSubmit, onCancel }: Vaul
       <Field label="URL">
         <UrlField value={values.url} onChange={(url) => setValues({ ...values, url })} />
       </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Expires on (optional)">
+          <input
+            type="date"
+            value={values.expiresAt}
+            onChange={(e) => setValues({ ...values, expiresAt: e.target.value })}
+            className="field-input"
+          />
+        </Field>
+        <Field label="Remind before (days)">
+          <input
+            type="number"
+            min={0}
+            value={values.remindBeforeDays}
+            onChange={(e) => setValues({ ...values, remindBeforeDays: e.target.value })}
+            className="field-input"
+            placeholder="14"
+          />
+        </Field>
+      </div>
       <Field label="Notes">
         <textarea
           rows={3}

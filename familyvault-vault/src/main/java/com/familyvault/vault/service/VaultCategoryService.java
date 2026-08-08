@@ -87,7 +87,7 @@ public class VaultCategoryService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Built-in categories cannot be deleted");
         }
         permissionService.requireCanCreate(principal, category.getFamilyId());
-        if (vaultItemRepository.existsByFamilyIdAndCategory(category.getFamilyId(), category.getCode())) {
+        if (vaultItemRepository.existsByFamilyIdAndCategoryAndDeletedFalse(category.getFamilyId(), category.getCode())) {
             throw new ApiException(HttpStatus.CONFLICT, "Category is in use by credentials and cannot be deleted");
         }
         categoryRepository.delete(category);

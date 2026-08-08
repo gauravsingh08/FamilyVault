@@ -51,6 +51,22 @@ public class VaultItem {
     @Column(length = 500)
     private String url;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean deleted = false;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
+    @Column(name = "remind_before_days")
+    private Integer remindBeforeDays;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

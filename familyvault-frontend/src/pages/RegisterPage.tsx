@@ -1,11 +1,16 @@
-import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { familyApi } from '../api/familyApi'
 import { useAuth } from '../auth/AuthContext'
 import { AuthLayout } from './LoginPage'
+import type { InvitationPreview } from '../types'
 
 export function RegisterPage() {
   const { user, register } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const inviteToken = searchParams.get('invite') || ''
+  const [invite, setInvite] = useState<InvitationPreview | null>(null)
   const [form, setForm] = useState({
     email: '',
     password: '',
@@ -16,7 +21,18 @@ export function RegisterPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  if (user) {
+  useEffect(() => {
+    if (!inviteToken) return
+    void familyApi
+      .previewInvitation(inviteToken)
+      .then((preview) => {
+        setInvite(preview)
+        setForm((prev) => ({ ...prev, email: preview.invitedEmail }))
+      })
+      .catch((err: Error) => setError(err.message))
+  }, [inviteToken])
+
+  if (user && !inviteToken) {
     return <Navigate to="/" replace />
   }
 
@@ -25,7 +41,14 @@ export function RegisterPage() {
     setError('')
     setLoading(true)
     try {
-      await register(form)
+      await register({
+        email: form.email,
+        password: form.password,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        familyName: inviteToken ? undefined : form.familyName,
+        invitationToken: inviteToken || undefined,
+      })
       navigate('/')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed')
@@ -36,8 +59,12 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your vault"
-      subtitle="Register and start a family credential space."
+      title={invite ? `Join ${invite.familyName}` : 'Create your vault'}
+      subtitle={
+        invite
+          ? `Register to accept your ${invite.role} invitation.`
+          : 'Register and start a family credential space.'
+      }
       footer={
         <>
           Already have an account?{' '}
@@ -64,13 +91,15 @@ export function RegisterPage() {
             className="field-input"
           />
         </div>
-        <input
-          required
-          value={form.familyName}
-          onChange={(e) => setForm({ ...form, familyName: e.target.value })}
-          placeholder="Family name"
-          className="field-input w-full"
-        />
+        {!inviteToken && (
+          <input
+            required
+            value={form.familyName}
+            onChange={(e) => setForm({ ...form, familyName: e.target.value })}
+            placeholder="Family name"
+            className="field-input w-full"
+          />
+        )}
         <input
           required
           type="email"
@@ -78,6 +107,7 @@ export function RegisterPage() {
           onChange={(e) => setForm({ ...form, email: e.target.value })}
           placeholder="Email"
           className="field-input w-full"
+          readOnly={Boolean(inviteToken)}
         />
         <input
           required
@@ -94,7 +124,7 @@ export function RegisterPage() {
           disabled={loading}
           className="w-full rounded bg-[var(--fv-accent)] px-4 py-3 font-medium text-[var(--fv-on-accent)] disabled:opacity-60"
         >
-          {loading ? 'Creating…' : 'Create account'}
+          {loading ? 'Creating…' : inviteToken ? 'Register & join' : 'Create account'}
         </button>
       </form>
     </AuthLayout>

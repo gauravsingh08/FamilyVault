@@ -16,6 +16,11 @@ public record VaultItemResponse(
         boolean canEdit,
         boolean canShare,
         boolean canDelete,
+        boolean favorite,
+        boolean deleted,
+        Instant deletedAt,
+        Instant expiresAt,
+        Integer remindBeforeDays,
         Instant createdAt,
         Instant updatedAt
 ) {

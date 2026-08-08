@@ -78,6 +78,24 @@ export function formatAuditDetails(
     return details
   }
 
+  if (
+    action === 'PASSWORD_UPDATED' ||
+    action === 'PASSWORD_RESTORED' ||
+    action === 'MOVED_TO_TRASH' ||
+    action === 'RESTORED' ||
+    action === 'PERMANENT_DELETE' ||
+    action === 'PASSWORD_EXPIRY_UPDATED' ||
+    action === 'QR_GENERATED' ||
+    action === 'QR_REVOKED' ||
+    action === 'QR_USED'
+  ) {
+    if (hasStructured) {
+      const bits = Object.entries(parsed).map(([k, v]) => `${k}=${v}`)
+      return bits.join(', ') || details
+    }
+    return details
+  }
+
   // Legacy empty search rows
   if (action === 'SEARCH' && (details === 'q=, category=' || details === 'q=')) {
     return 'Opened credential list'
