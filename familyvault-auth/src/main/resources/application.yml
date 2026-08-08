@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: familyvault-auth
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     url: jdbc:postgresql://localhost:5432/familyvault_auth
     username: familyvault
@@ -45,3 +49,13 @@ familyvault:
     secret: ${JWT_SECRET:familyvault-phase2-dev-secret-change-me-32chars!!}
     access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
     refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+  s3:
+    region: ${AWS_REGION:ap-south-1}
+    bucket: ${AWS_S3_BUCKET:}
+    profile-prefix: ${AWS_S3_PROFILE_PREFIX:profiles}
+    max-file-size-bytes: ${AWS_S3_MAX_FILE_SIZE_BYTES:5242880}
+    presign-ttl-seconds: ${AWS_S3_PRESIGN_TTL_SECONDS:900}
+    allowed-content-types:
+      - image/jpeg
+      - image/png
+      - image/webp

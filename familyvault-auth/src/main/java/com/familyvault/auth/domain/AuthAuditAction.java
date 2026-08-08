@@ -3,5 +3,8 @@ package com.familyvault.auth.domain;
 public enum AuthAuditAction {
     INVITATION_SENT,
     INVITATION_ACCEPTED,
-    INVITATION_CANCELLED
+    INVITATION_CANCELLED,
+    PROFILE_IMAGE_UPLOADED,
+    PROFILE_IMAGE_REPLACED,
+    PROFILE_IMAGE_DELETED
 }

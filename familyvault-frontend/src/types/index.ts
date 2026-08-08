@@ -10,6 +10,20 @@ export type PasswordStrength = 'WEAK' | 'MEDIUM' | 'STRONG'
 
 export type QrType = 'WIFI' | 'URL' | 'SECURE_SHARE'
 
+export interface ProfileImageMeta {
+  objectKey: string
+  originalFileName: string
+  contentType: string
+  fileSize: number
+  uploadedAt: string
+  replaced: boolean
+}
+
+export interface ProfileImageUrl {
+  url: string
+  expiresAt: string
+}
+
 export interface FamilyMembership {
   familyId: string
   familyName: string
@@ -37,6 +51,7 @@ export interface User {
   email: string
   firstName: string
   lastName: string
+  hasProfileImage?: boolean
   families: FamilyMembership[]
 }
 

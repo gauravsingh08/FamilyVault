@@ -8,6 +8,7 @@ public record UserResponse(
         String email,
         String firstName,
         String lastName,
+        boolean hasProfileImage,
         List<FamilyMembershipResponse> families
 ) {
 }

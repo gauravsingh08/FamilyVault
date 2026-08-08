@@ -27,6 +27,7 @@ import com.familyvault.auth.mapper.UserMapper;
 import com.familyvault.auth.repository.FamilyMemberRepository;
 import com.familyvault.auth.repository.FamilyRepository;
 import com.familyvault.auth.repository.RoleRepository;
+import com.familyvault.auth.repository.UserProfileImageRepository;
 import com.familyvault.auth.repository.UserRepository;
 import com.familyvault.auth.security.JwtService;
 import com.familyvault.auth.security.UserPrincipal;
@@ -44,6 +45,7 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
     private final InvitationService invitationService;
     private final UserMapper userMapper;
+    private final UserProfileImageRepository userProfileImageRepository;
 
     public AuthService(
             UserRepository userRepository,
@@ -55,7 +57,8 @@ public class AuthService {
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
             InvitationService invitationService,
-            UserMapper userMapper
+            UserMapper userMapper,
+            UserProfileImageRepository userProfileImageRepository
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -67,6 +70,7 @@ public class AuthService {
         this.refreshTokenService = refreshTokenService;
         this.invitationService = invitationService;
         this.userMapper = userMapper;
+        this.userProfileImageRepository = userProfileImageRepository;
     }
 
     @Transactional
@@ -146,7 +150,8 @@ public class AuthService {
         User user = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
         List<FamilyMember> memberships = familyMemberRepository.findByUserIdWithFamilyAndRole(user.getId());
-        return userMapper.toUserResponse(user, memberships);
+        boolean hasProfileImage = userProfileImageRepository.existsById(user.getId());
+        return userMapper.toUserResponse(user, memberships, hasProfileImage);
     }
 
     private AuthResponse issueAuthResponse(User user) {
@@ -172,7 +177,8 @@ public class AuthService {
                 familyRoles
         );
         String refreshToken = refreshTokenService.issueToken(user);
-        UserResponse userResponse = userMapper.toUserResponse(user, memberships);
+        boolean hasProfileImage = userProfileImageRepository.existsById(user.getId());
+        UserResponse userResponse = userMapper.toUserResponse(user, memberships, hasProfileImage);
 
         return new AuthResponse(
                 accessToken,

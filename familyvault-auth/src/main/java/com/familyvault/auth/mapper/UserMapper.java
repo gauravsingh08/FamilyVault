@@ -15,7 +15,8 @@ import com.familyvault.auth.dto.UserResponse;
 public interface UserMapper {
 
     @Mapping(target = "families", source = "memberships")
-    UserResponse toUserResponse(User user, List<FamilyMember> memberships);
+    @Mapping(target = "hasProfileImage", source = "hasProfileImage")
+    UserResponse toUserResponse(User user, List<FamilyMember> memberships, boolean hasProfileImage);
 
     @Mapping(target = "familyId", source = "family.id")
     @Mapping(target = "familyName", source = "family.name")
