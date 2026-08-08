@@ -20,8 +20,9 @@ interface MemberAvatarProps {
   userId: string
   firstName?: string | null
   lastName?: string | null
+  imageUrl?: string | null
   showName?: boolean
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'md' | 'lg'
   title?: string
 }
 
@@ -29,23 +30,33 @@ export function MemberAvatar({
   userId,
   firstName,
   lastName,
+  imageUrl,
   showName = false,
   size = 'sm',
   title,
 }: MemberAvatarProps) {
   const name = [firstName, lastName].filter(Boolean).join(' ').trim()
   const initials = initialsFor(firstName, lastName, userId.slice(0, 2).toUpperCase())
-  const dim = size === 'sm' ? 'h-7 w-7 text-[10px]' : 'h-9 w-9 text-xs'
+  const dim =
+    size === 'lg' ? 'h-14 w-14 text-base' : size === 'md' ? 'h-9 w-9 text-xs' : 'h-7 w-7 text-[10px]'
   const label = name || userId.slice(0, 8)
 
   return (
     <span className="inline-flex items-center gap-2" title={title ?? `${label} (${userId})`}>
-      <span
-        className={`inline-flex ${dim} items-center justify-center rounded-full font-semibold text-white`}
-        style={{ backgroundColor: hashColor(userId) }}
-      >
-        {initials}
-      </span>
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt={label}
+          className={`inline-block ${dim} rounded-full object-cover ring-1 ring-[var(--fv-border)]`}
+        />
+      ) : (
+        <span
+          className={`inline-flex ${dim} items-center justify-center rounded-full font-semibold text-white`}
+          style={{ backgroundColor: hashColor(userId) }}
+        >
+          {initials}
+        </span>
+      )}
       {showName && <span className="text-sm text-[var(--fv-text-soft)]">{label}</span>}
     </span>
   )

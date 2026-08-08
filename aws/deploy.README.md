@@ -44,3 +44,12 @@ Region: `AWS_REGION` / `AWS_DEFAULT_REGION`, else `phase5-state.json`, else `ap-
 ## After deploy
 
 If your domain A record points at an old IP, update DNS (e.g. GoDaddy) to the printed frontend public IP.
+
+## Phase 7 / 8 (S3 + Lambda)
+
+One-shot deploy pushes **application images** only. S3 bucket, IAM, and Lambda are separate:
+
+- Learning + steps: [`phase-7-s3/README.md`](phase-7-s3/README.md)
+- Lambda deploy: [`phase-8-lambda/README.md`](phase-8-lambda/README.md)
+
+After Phase 7 scripts, include `auth` + `gateway` (+ `frontend` for UI) in deploy so `/api/users/**` and profile UI ship. Then run `phase-7-s3/03-update-auth-taskdef.ps1` so the auth task gets `AWS_S3_BUCKET`.

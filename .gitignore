@@ -41,3 +41,6 @@ logs/
 !**/maven-wrapper.jar
 coverage/
 .nyc_output/
+
+# Phase 8 packaged zip (rebuilt by script)
+aws/phase-8-lambda/build/

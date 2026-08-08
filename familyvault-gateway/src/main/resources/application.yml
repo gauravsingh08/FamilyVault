@@ -17,6 +17,10 @@ spring:
           uri: ${AUTH_SERVICE_URL:http://localhost:8081}
           predicates:
             - Path=/api/auth/**
+        - id: users-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/users/**
         - id: vault-service
           uri: ${VAULT_SERVICE_URL:http://localhost:8082}
           predicates:

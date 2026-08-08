@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useTheme } from '../theme/ThemeContext'
+import { ProfileImageControls } from './ProfileImageControls'
 
 const navItems = [
   { to: '/', label: 'Dashboard', end: true, icon: DashboardIcon },
@@ -76,10 +77,8 @@ export function AppShell() {
           </button>
 
           <div className="rounded-lg px-3 py-2">
-            <p className="truncate text-sm font-medium text-[var(--fv-text)]">
-              {user?.firstName} {user?.lastName}
-            </p>
-            <p className="truncate text-xs text-[var(--fv-muted)]">
+            <ProfileImageControls />
+            <p className="mt-2 truncate text-xs text-[var(--fv-muted)]">
               {activeFamily ? `${activeFamily.familyName} · ${activeFamily.role}` : user?.email}
             </p>
           </div>
