@@ -44,3 +44,5 @@ coverage/
 
 # Phase 8 packaged zip (rebuilt by script)
 aws/phase-8-lambda/build/
+**/__pycache__/
+*.pyc
